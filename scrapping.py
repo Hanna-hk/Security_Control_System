@@ -3,13 +3,16 @@ import os
 import logging
 import requests
 import pandas as pd
+import glob
 import time
 from pyproj import Transformer
 from datetime import datetime
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 class Scraper:
     def __init__(self):
-        self._backup_path = "warsaw_backup.csv"
-        self._final_path = "warsaw_final.csv"
+        if not os.path.exists("data"):
+            os.makedirs("data")
+        self._backup_path = "data/warsaw_KMZB_backup_"
         self._headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Referer": "https://mapy.geoportal.gov.pl/iMapLite/KMZBPublic.html"
@@ -19,15 +22,40 @@ class Scraper:
         self._layer_id = "4028e4e54e6ceb84014e6ced4d230001"
         self._url = f"https://mapy.geoportal.gov.pl/iMapLite/imlDataService/service/data/clust/get/{self._comp_id}/{self._layer_id}"
 
+    def _save_data(self, df, file):
+        df['year'] = df['date'].dt.year
+
+        for year, group in df.groupby('year'):
+            year_path = f"{file}{year}.parquet"
+
+            if os.path.exists(year_path):
+                existing_df = pd.read_parquet(year_path)
+                combined_df = pd.concat([existing_df, group]).drop_duplicates(subset=['object_id'], keep='last')
+                combined_df.to_parquet(year_path, index=False)
+            else:
+                group.to_parquet(year_path, index=False)
+            logging.info(f"Path year={year} has been saved to the backup file")
+
+
+    def _get_latest_date(self):
+        dt = datetime(2016, 1, 1)
+        files = glob.glob(f"{self._backup_path}*.parquet")
+        if not files:
+            return dt
+
+        all_max_dates = []
+        for f in files:
+            df_temp = pd.read_parquet(f, columns=['date'])
+            if not df_temp.empty:
+                all_max_dates.append(pd.to_datetime(df_temp['date']).max())
+        return max(all_max_dates) if all_max_dates else datetime(2016, 1, 1)
+
     def fetch_warsaw_detailed(self):
         session = requests.Session()
         transformer = Transformer.from_crs("EPSG:2180", "EPSG:4326", always_xy=True)
 
         all_data = []
-        dt = datetime(2016, 1, 1)
-        if os.path.exists(self._backup_path):
-            df = pd.read_csv(self._backup_path, usecols=['date'])
-            dt = pd.to_datetime(df['date']).max()
+        dt = self._get_latest_date()
         ts_start = int(dt.timestamp() * 1000)
         ts_end = int(time.time() * 1000)
 
@@ -73,17 +101,8 @@ class Scraper:
                     logging.error(f"Error in sector {bbox}: {e}")
             if all_data:
                 df_chunk = pd.DataFrame(all_data)
-                df_chunk.to_csv(self._backup_path, mode='a',
-                                header=not os.path.exists(self._backup_path),
-                                index=False, encoding='utf-8-sig')
-                logging.info(f"Path X={x} has been saved to the backup file")
+                self._save_data(df_chunk, self._backup_path)
             all_data = []
-        if os.path.exists(self._backup_path):
-            df = pd.read_csv(self._backup_path)
-            df = df.drop_duplicates(subset=['object_id'], keep='last')
-            df.to_csv(self._final_path, mode='w', header=True, index=False, encoding='utf-8-sig')
-        else:
-            logging.warning("Can't find warsaw_backup.csv")
 
 if __name__ == "__main__":
     scrapper = Scraper()
