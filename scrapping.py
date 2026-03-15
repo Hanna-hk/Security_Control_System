@@ -34,7 +34,7 @@ class Scraper:
                 existing_df = pd.read_parquet(year_path)
                 combined_df = pd.concat([existing_df, group]).drop_duplicates(subset=['object_id'], keep='last')
                 combined_df.to_parquet(year_path, index=False)
-
+                print(f"DEBUG: Typ kolumny date to: {df['date'].dtype}")
             else:
                 group.to_parquet(year_path, index=False)
             logging.info(f"Path year={year} has been saved to the backup file")
