@@ -26,7 +26,7 @@ class Scraper:
         df['date'] = pd.to_datetime(df['date'], errors='coerce')
         df['date'] = df['date'].astype('datetime64[ns]')
         df['year'] = df['date'].dt.year.fillna(0).astype(int)
-
+        print(f"DEBUG: Typ kolumny date to: {df['date'].dtype}")
         for year, group in df.groupby('year'):
             year_path = f"{file}{year}.parquet"
 
@@ -34,7 +34,6 @@ class Scraper:
                 existing_df = pd.read_parquet(year_path)
                 combined_df = pd.concat([existing_df, group]).drop_duplicates(subset=['object_id'], keep='last')
                 combined_df.to_parquet(year_path, index=False)
-                print(f"DEBUG: Typ kolumny date to: {df['date'].dtype}")
             else:
                 group.to_parquet(year_path, index=False)
             logging.info(f"Path year={year} has been saved to the backup file")
