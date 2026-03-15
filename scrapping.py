@@ -26,7 +26,7 @@ class Scraper:
         df['date'] = pd.to_datetime(df['date'], errors='coerce')
         df['date'] = df['date'].astype('datetime64[ns]')
         df['year'] = df['date'].dt.year.fillna(0).astype(int)
-        print(f"DEBUG: Typ kolumny date to: {df['date'].dtype}")
+        logging.info(f"DEBUG: Typ kolumny date to: {df['date'].dtype}")
         for year, group in df.groupby('year'):
             year_path = f"{file}{year}.parquet"
 
