@@ -24,6 +24,7 @@ class Scraper:
 
     def _save_data(self, df, file):
         df['date'] = pd.to_datetime(df['date'], errors='coerce')
+        df['date'] = df['date'].astype('datetime64[ns]')
         df['year'] = df['date'].dt.year.fillna(0).astype(int)
 
         for year, group in df.groupby('year'):
