@@ -17,11 +17,6 @@ jobs:
           clean: true
           fetch-depth: 0
 
-      - name: Debug - Sprawdzam treść pliku
-        run: |
-          echo "TREŚĆ PLIKU SCRAPPING.PY W LINIACH 20-35:"
-          sed -n '20,35p' scrapping.py | cat -n
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -41,6 +36,5 @@ jobs:
           git config --global user.email "actions@github.com"
           git add data/*.parquet
           git commit -m "Automatic data processing: $(date)" || echo "No changes made"
-          # Rebase gwarantuje, że nie będzie konfliktu, jeśli coś zmieniałaś na stronie
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git pull --rebase origin master
+          git push origin master
