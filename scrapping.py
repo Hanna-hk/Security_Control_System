@@ -23,8 +23,8 @@ class Scraper:
         self._url = f"https://mapy.geoportal.gov.pl/iMapLite/imlDataService/service/data/clust/get/{self._comp_id}/{self._layer_id}"
 
     def _save_data(self, df, file):
-        df['date'] = pd.to_datetime(df['date'])
-        df['year'] = df['date'].dt.year
+        df['date'] = pd.to_datetime(df['date'], errors='coerce')
+        df['year'] = df['date'].dt.year.fillna(0).astype(int)
 
         for year, group in df.groupby('year'):
             year_path = f"{file}{year}.parquet"
