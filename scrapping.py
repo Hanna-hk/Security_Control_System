@@ -78,8 +78,6 @@ class Scraper:
                 try:
                     response = session.get(self._url, params=params, headers=self._headers, timeout=15)
                     data = response.json()
-                    print(data)
-
                     features = data.get('features', [])
                     for f in features:
                         attr = f['attributes']
@@ -103,6 +101,8 @@ class Scraper:
                             'lon': lon,
                             'category': attr.get('Typ'),
                             'status': attr.get('Status'),
+                            'time_of_day': attr.get('Pora dnia'),
+                            'week_days': attr.get('Dni tygodnia'),
                             'collection_date': current_session_date,
                             'incident_date': best_dt,
                             'is_synthetic_date': is_synthetic,
