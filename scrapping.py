@@ -23,9 +23,7 @@ class Scraper:
         self._url = f"https://mapy.geoportal.gov.pl/iMapLite/imlDataService/service/data/clust/get/{self._comp_id}/{self._layer_id}"
 
     def _save_data(self, df, file):
-        df['date'] = pd.to_datetime(df['date'], errors='coerce')
-        df['date'] = df['date'].astype('datetime64[ns]')
-        df['year'] = df['date'].dt.year.fillna(0).astype(int)
+        df['year'] = df['incident_date'].dt.year.fillna(0).astype(int)
         for year, group in df.groupby('year'):
             year_path = f"{file}{year}.parquet"
 
@@ -46,14 +44,15 @@ class Scraper:
 
         all_max_dates = []
         for f in files:
-            df_temp = pd.read_parquet(f, columns=['date'])
+            df_temp = pd.read_parquet(f, columns=['incident_date'])
             if not df_temp.empty:
-                all_max_dates.append(pd.to_datetime(df_temp['date']).max())
+                all_max_dates.append(pd.to_datetime(df_temp['incident_date']).max())
         return max(all_max_dates) if all_max_dates else datetime(2016, 1, 1)
 
     def fetch_warsaw_detailed(self):
         session = requests.Session()
         transformer = Transformer.from_crs("EPSG:2180", "EPSG:4326", always_xy=True)
+        current_session_date = pd.Timestamp.now()
 
         all_data = []
         dt = self._get_latest_date()
@@ -63,7 +62,7 @@ class Scraper:
         raw_filter = f"('Data modyfikacji'>={ts_start})AND('Data modyfikacji'<={ts_end})"
         x_start, x_end = 615000, 655000
         y_start, y_end = 470000, 510000
-        step = 500
+        step = 700
         for x in range(x_start, x_end, step):
             for y in range(y_start, y_end, step):
                 bbox = f"{x},{y},{x+step},{y+step}"
@@ -79,20 +78,36 @@ class Scraper:
                 try:
                     response = session.get(self._url, params=params, headers=self._headers, timeout=15)
                     data = response.json()
+                    print(data)
 
                     features = data.get('features', [])
                     for f in features:
                         attr = f['attributes']
                         geom = f['geometry']
                         lon, lat = transformer.transform(geom['x'], geom['y'])
+                        raw_date = attr.get('Data zdarzenia')
+                        is_synthetic = False
 
+                        if raw_date is None:
+                            raw_date = attr.get('Data utworzenia') or attr.get('Data modyfikacji')
+                            is_synthetic = True
+
+                        if raw_date is None:
+                            best_dt = current_session_date
+                            is_synthetic = True
+                        else:
+                            best_dt = pd.to_datetime(raw_date, unit='ms')
                         all_data.append({
                             'object_id': attr.get('OBJECTID'),
                             'lat': lat,
                             'lon': lon,
                             'category': attr.get('Typ'),
                             'status': attr.get('Status'),
-                            'date': pd.to_datetime(attr.get('Data zdarzenia'), unit='ms')
+                            'collection_date': current_session_date,
+                            'incident_date': best_dt,
+                            'is_synthetic_date': is_synthetic,
+                            'incident_type': attr.get('Typ'),
+                            'teryt': attr.get('TERYT'),
                         })
 
                     logging.info(f"BBOX {x},{y}: Founded {len(features)} points.")
