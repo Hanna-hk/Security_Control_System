@@ -39,3 +39,6 @@ Thumbs.db
 # --- Logs ---
 error_log.txt
 *.log
+
+.env
+*.env
